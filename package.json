@@ -1,0 +1,32 @@
+{
+  "name": "t-evidence-vault",
+  "version": "0.1.0",
+  "description": "X(Twitter)公開投稿の証拠保全ツール",
+  "type": "module",
+  "bin": {
+    "evidence": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli/index.ts",
+    "capture": "tsx src/cli/index.ts capture",
+    "postinstall": "playwright install chromium"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.11",
+    "archiver": "^7.0.1",
+    "commander": "^12.1.0",
+    "hono": "^4.12.7",
+    "playwright": "^1.50.0",
+    "single-file-cli": "^2.0.83"
+  },
+  "devDependencies": {
+    "@types/archiver": "^6.0.3",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

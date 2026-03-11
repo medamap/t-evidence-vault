@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>t-evidence-vault — 証拠保全管理</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f2f2f7;
+      --surface: #ffffff;
+      --border: #e5e5ea;
+      --text: #1c1c1e;
+      --text-sub: #6c6c70;
+      --blue: #007aff;
+      --green: #34c759;
+      --orange: #ff9500;
+      --red: #ff3b30;
+      --yellow: #ffcc00;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ===== ヘッダー ===== */
+    header {
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 0 24px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .header-title .icon { font-size: 20px; }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* ===== ボタン ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: opacity 0.15s, transform 0.1s;
+      text-decoration: none;
+    }
+    .btn:hover:not(:disabled) { opacity: 0.82; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary   { background: var(--blue);  color: #fff; }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger    { background: var(--red);   color: #fff; }
+    .btn-wayback      { background: #1a1a2e; color: #e8e8f0; }
+    .btn-archivetoday { background: #7c3d00; color: #fce7c8; }
+    .btn-submit    { background: #5856d6; color: #fff; }
+    .btn-sm        { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+
+    /* ===== コンテンツエリア ===== */
+    main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+    /* ===== 統計バー ===== */
+    .stats-bar { display: flex; gap: 12px; margin-bottom: 20px; }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      flex: 1;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 11px; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 28px; font-weight: 700; margin-top: 2px; }
+
+    /* ===== テーブルカード ===== */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .table-toolbar {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .table-toolbar h2 { font-size: 15px; font-weight: 600; flex: 1; }
+    .search-box {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      width: 240px;
+      outline: none;
+      background: var(--bg);
+    }
+    .search-box:focus { border-color: var(--blue); }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-sub);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f9f9fb; }
+    td { padding: 10px 14px; vertical-align: middle; }
+
+    .td-date { white-space: nowrap; color: var(--text-sub); font-size: 12px; }
+    .td-caseid { font-family: 'SF Mono', Monaco, monospace; font-size: 11px; color: var(--text-sub); }
+    .td-account .display-name { font-weight: 600; font-size: 13px; }
+    .td-account .handle { font-size: 12px; color: var(--text-sub); }
+    .td-post { max-width: 260px; }
+    .post-excerpt {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .td-notes { max-width: 160px; }
+    .notes-text {
+      font-size: 12px;
+      color: var(--text-sub);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .notes-text:hover { color: var(--blue); }
+    .notes-empty { font-size: 12px; color: #c0c0c8; cursor: pointer; }
+    .notes-empty:hover { color: var(--blue); }
+    .td-actions { white-space: nowrap; }
+    .action-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+
+    /* ===== バッジ ===== */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-fresh   { background: #d1fae5; color: #065f46; }
+    .badge-recent  { background: #fef3c7; color: #92400e; }
+    .badge-stale   { background: #fee2e2; color: #991b1b; }
+    .badge-error   { background: #fee2e2; color: #991b1b; }
+    .badge-blocked { background: #fff3e0; color: #b45309; }
+    .badge-none    { background: var(--bg); color: var(--text-sub); }
+    .archive-badges { display: flex; flex-direction: column; gap: 3px; }
+
+    /* ===== 空状態 ===== */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-sub);
+    }
+    .empty-state .icon { font-size: 48px; display: block; margin-bottom: 12px; }
+    .empty-state p { font-size: 15px; }
+    .loading { text-align: center; padding: 60px 20px; color: var(--text-sub); }
+
+    /* ===== モーダル共通 ===== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.active { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 28px;
+      width: 460px;
+      max-width: calc(100vw - 48px);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+      transform: scale(0.95) translateY(10px);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.active .modal { transform: scale(1) translateY(0); }
+    .modal-icon { font-size: 36px; margin-bottom: 10px; }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .modal-subtitle { font-size: 13px; color: var(--text-sub); margin-bottom: 16px; }
+    .modal-case-info {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .info-row { display: flex; gap: 8px; margin-bottom: 4px; }
+    .info-row:last-child { margin-bottom: 0; }
+    .info-label { color: var(--text-sub); min-width: 70px; flex-shrink: 0; }
+    .info-val { font-weight: 500; word-break: break-all; }
+    .modal-warning {
+      background: #fff1f0;
+      border: 1px solid #ffc7c5;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 14px 0;
+      font-size: 13px;
+      color: #c0392b;
+    }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+    /* ===== メモ用テキストエリア ===== */
+    textarea.notes-input {
+      width: 100%;
+      min-height: 100px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+      background: var(--bg);
+      color: var(--text);
+    }
+    textarea.notes-input:focus { border-color: var(--blue); background: #fff; }
+
+    /* ===== Wayback モーダル内の進捗 ===== */
+    .wayback-progress {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: #f0f4ff;
+      border: 1px solid #c7d4ff;
+      border-radius: 8px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: #1a3a8f;
+    }
+    .wayback-progress.show { display: flex; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid #c7d4ff;
+      border-top-color: #007aff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== トースト ===== */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--text);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 2000;
+      max-width: 380px;
+      white-space: pre-wrap;
+    }
+    #toast.show    { opacity: 1; transform: translateY(0); }
+    #toast.success { background: #1a7f3c; }
+    #toast.error   { background: #c0392b; }
+
+    /* ===== 証拠保全パネル ===== */
+    .capture-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      padding: 16px 20px;
+    }
+    .capture-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .capture-label {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .capture-url-input {
+      flex: 1;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      background: var(--bg);
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+    .capture-url-input:focus { border-color: var(--blue); background: #fff; }
+    .capture-notes-input {
+      width: 160px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      background: var(--bg);
+      transition: border-color 0.15s;
+    }
+    .capture-notes-input:focus { border-color: var(--blue); background: #fff; }
+
+    /* ===== 証拠保全進捗モーダル ===== */
+    .capture-progress-modal { width: 520px; }
+    .capture-progress-wrap {
+      background: #e8e8f0;
+      border-radius: 6px;
+      height: 8px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .capture-progress-fill {
+      height: 100%;
+      background: var(--blue);
+      border-radius: 6px;
+      transition: width 0.5s ease;
+      width: 0%;
+    }
+    .capture-progress-stage {
+      font-size: 13px;
+      color: var(--text-sub);
+      margin-bottom: 12px;
+      min-height: 20px;
+      word-break: break-all;
+    }
+    .capture-log {
+      max-height: 150px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-family: 'SF Mono', Monaco, monospace;
+      line-height: 1.7;
+    }
+    .log-entry         { color: var(--text-sub); }
+    .log-entry.success { color: #1a7f3c; font-weight: 600; }
+    .log-entry.error   { color: var(--red); font-weight: 600; }
+
+    /* ===== タグ ===== */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+    .tag-badge {
+      padding: 1px 7px; border-radius: 12px; font-size: 10px; font-weight: 500;
+      background: var(--bg); border: 1px solid var(--border); color: var(--text-sub);
+      white-space: nowrap; cursor: default;
+    }
+    .tag-badge-auto {
+      background: #f0f4ff; border-color: #c7d4ff; color: #1a3a8f;
+      font-family: 'SF Mono', Monaco, monospace;
+    }
+    .tag-add {
+      padding: 1px 7px; border-radius: 12px; font-size: 10px; color: var(--blue);
+      cursor: pointer; border: 1px dashed var(--blue); background: transparent;
+    }
+    .tag-add:hover { background: rgba(0,122,255,0.06); }
+
+    /* ===== 監視ステータスバッジ ===== */
+    .badge-monitor-on  { background: #d1fae5; color: #065f46; cursor: pointer; }
+    .badge-monitor-off { background: var(--bg); color: var(--text-sub); border: 1px solid var(--border); cursor: pointer; }
+    .badge-monitor-on:hover, .badge-monitor-off:hover { opacity: 0.75; }
+
+    /* ===== タグ編集モーダル ===== */
+    .tag-edit-list {
+      display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px;
+      padding: 8px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 10px;
+    }
+    .tag-edit-item {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
+      border-radius: 12px; font-size: 12px; background: #e8e8f0; color: var(--text);
+    }
+    .tag-edit-item-auto { background: #f0f4ff; color: #1a3a8f; }
+    .tag-del-btn { background: none; border: none; cursor: pointer; font-size: 11px; color: #999; padding: 0; line-height:1; }
+    .tag-del-btn:hover { color: var(--red); }
+    .tag-input-row { display: flex; gap: 8px; }
+    .tag-text-input {
+      flex: 1; padding: 7px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; outline: none; background: var(--bg);
+    }
+    .tag-text-input:focus { border-color: var(--blue); background: #fff; }
+
+    /* ===== タイムラインモーダル ===== */
+    .timeline-modal { width: 580px; max-width: calc(100vw - 48px); }
+    .timeline-config {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 14px; font-size: 12px; margin-bottom: 12px;
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .timeline-list { display: flex; flex-direction: column; gap: 3px; max-height: 360px; overflow-y: auto; }
+    .timeline-item { display: flex; gap: 10px; padding: 7px 10px; border-radius: 7px; font-size: 12px; align-items: flex-start; }
+    .tl-unchanged { background: #f5f5f7; }
+    .tl-changed   { background: #fff9e6; }
+    .tl-deleted   { background: #fff1f0; }
+    .tl-locked    { background: #fff9e6; }
+    .tl-suspended { background: #fff1f0; }
+    .tl-error     { background: #f5f5f7; }
+    .tl-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; }
+    .tl-dot-unchanged  { background: #34c759; }
+    .tl-dot-changed    { background: #ff9500; }
+    .tl-dot-deleted    { background: #ff3b30; }
+    .tl-dot-locked     { background: #ff9500; }
+    .tl-dot-suspended  { background: #ff3b30; }
+    .tl-dot-error      { background: #6c6c70; }
+    .tl-time   { color: var(--text-sub); min-width: 80px; flex-shrink: 0; font-family: 'SF Mono', Monaco, monospace; }
+    .tl-result { font-weight: 600; min-width: 72px; }
+    .tl-detail { color: var(--text-sub); flex: 1; word-break: break-all; }
+
+    /* ===== スレッドセレクター ===== */
+    .thread-selector { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .thread-select {
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; background: var(--bg); color: var(--text); cursor: pointer;
+      outline: none; max-width: 220px;
+    }
+    .thread-select:focus { border-color: var(--blue); }
+    .thread-badge-inline {
+      display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px;
+      border-radius: 12px; font-size: 10px; background: #f0f4ff;
+      border: 1px solid #c7d4ff; color: #1a3a8f; margin-top: 3px; white-space: nowrap;
+    }
+    .thread-view-header {
+      padding: 8px 20px; background: #f0f4ff; border-bottom: 1px solid #c7d4ff;
+      font-size: 12px; color: #1a3a8f; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ===== スレッド管理モーダル ===== */
+    .thread-manage-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 400px; overflow-y: auto; margin-bottom: 4px;
+    }
+    .thread-manage-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px; background: var(--bg);
+      border-radius: 8px; border: 1px solid var(--border);
+    }
+    .thread-manage-name { flex: 1; font-size: 13px; font-weight: 500; word-break: break-all; }
+    .thread-manage-count { font-size: 12px; color: var(--text-sub); white-space: nowrap; min-width: 36px; text-align: right; }
+    .thread-inline-input {
+      flex: 1; padding: 5px 9px;
+      border: 1px solid var(--blue); border-radius: 6px;
+      font-size: 13px; outline: none; background: #fff; color: var(--text);
+    }
+
+    /* ===== 設定モーダル ===== */
+    .settings-modal { width: 500px; }
+    .settings-dir-display {
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      word-break: break-all;
+      color: var(--text);
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+    .settings-dir-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: 'SF Mono', Monaco, monospace;
+      outline: none;
+      background: var(--bg);
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    .settings-dir-input:focus { border-color: var(--blue); background: #fff; }
+    .settings-hint {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .settings-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== ヘッダー ===== -->
+<header>
+  <div class="header-title">
+    <span class="icon">🗄️</span>
+    <span>t-evidence-vault</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-secondary" onclick="loadCases()">↻ 更新</button>
+    <button class="btn btn-secondary" onclick="showSettingsModal()" title="設定">⚙️</button>
+  </div>
+</header>
+
+<!-- ===== メイン ===== -->
+<main>
+  <!-- ===== 証拠保全パネル ===== -->
+  <div class="capture-panel">
+    <div class="capture-row">
+      <span class="capture-label">🛡️ 証拠保全</span>
+      <input class="capture-url-input" type="url" id="capture-url-input"
+             placeholder="https://x.com/username/status/…"
+             oninput="updateCaptureBtn()"
+             onkeydown="if(event.key==='Enter')startCapture()">
+      <input class="capture-notes-input" type="text" id="capture-notes-input"
+             placeholder="備考（任意）">
+      <button class="btn btn-primary" id="capture-start-btn" onclick="startCapture()" disabled>
+        🛡️ 保全を開始
+      </button>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">保全済み案件</div>
+      <div class="stat-value" id="stat-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Wayback 登録済み</div>
+      <div class="stat-value" id="stat-wayback">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">archive.today 登録済み</div>
+      <div class="stat-value" id="stat-archivetoday">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">エラーあり</div>
+      <div class="stat-value" id="stat-errors" style="color:var(--red)">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">差分監視中</div>
+      <div class="stat-value" id="stat-monitor" style="color:var(--green)">—</div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-toolbar">
+      <h2>案件一覧</h2>
+      <div class="thread-selector">
+        <select class="thread-select" id="thread-select" onchange="onThreadChange()">
+          <option value="">📂 未分類のみ</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="showNewThreadModal()" title="新規スレッドを作成">＋ スレッド</button>
+        <button class="btn btn-secondary btn-sm" onclick="showThreadManageModal()" title="スレッドの名前変更・削除">📋 管理</button>
+      </div>
+      <input class="search-box" type="text" id="search-input"
+             placeholder="🔍 アカウント・投稿・案件IDで絞り込み…" oninput="filterTable()">
+    </div>
+    <div id="thread-view-header" class="thread-view-header" style="display:none"></div>
+    <div id="table-container"><div class="loading">読み込み中…</div></div>
+  </div>
+</main>
+
+<!-- ===== 削除確認モーダル ===== -->
+<div class="modal-overlay" id="delete-modal" onclick="handleOverlayClick(event,'delete-modal')">
+  <div class="modal">
+    <div class="modal-icon">🗑️</div>
+    <div class="modal-title">案件を削除しますか？</div>
+    <div class="modal-subtitle">この操作は取り消せません。</div>
+    <div class="modal-case-info" id="delete-case-info"></div>
+    <div class="modal-warning">
+      ⚠️ スクリーンショット・HTML・ハッシュファイルを含む<br>すべてのデータが完全に失われます。
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('delete-modal')">キャンセル</button>
+      <button class="btn btn-danger" id="confirm-delete-btn" onclick="confirmDelete()">削除する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== メモ編集モーダル ===== -->
+<div class="modal-overlay" id="notes-modal" onclick="handleOverlayClick(event,'notes-modal')">
+  <div class="modal">
+    <div class="modal-icon">📝</div>
+    <div class="modal-title">メモを編集</div>
+    <div class="modal-case-info" id="notes-case-info"></div>
+    <textarea class="notes-input" id="notes-textarea"
+              placeholder="備考・経緯・対応状況などを記録できます…"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('notes-modal')">キャンセル</button>
+      <button class="btn btn-primary" id="save-notes-btn" onclick="saveNotes()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Wayback 登録モーダル ===== -->
+<div class="modal-overlay" id="wayback-modal" onclick="handleOverlayClick(event,'wayback-modal')">
+  <div class="modal">
+    <div class="modal-icon">📡</div>
+    <div class="modal-title" id="wayback-modal-title">Wayback Machine に登録</div>
+    <div class="modal-case-info" id="wayback-case-info"></div>
+    <div id="wayback-modal-body" style="font-size:13px;color:var(--text-sub)">
+      Internet Archive の Wayback Machine にこの投稿URLを登録します。<br>
+      登録完了まで最大2分かかる場合があります。
+    </div>
+    <div class="wayback-progress" id="wayback-progress">
+      <div class="spinner"></div>
+      <span id="wayback-progress-msg">Wayback Machine に送信中… しばらくお待ちください</span>
+    </div>
+    <div class="modal-actions" id="wayback-modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('wayback-modal')">キャンセル</button>
+      <button class="btn btn-wayback" id="confirm-wayback-btn" onclick="confirmWayback()">📡 登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 提出パッケージ生成モーダル ===== -->
+<div class="modal-overlay" id="submit-modal" onclick="handleOverlayClick(event,'submit-modal')">
+  <div class="modal">
+    <div class="modal-icon">📤</div>
+    <div class="modal-title">提出用パッケージを生成</div>
+    <div class="modal-case-info" id="submit-case-info"></div>
+    <div id="submit-modal-body" style="font-size:13px;color:var(--text-sub);line-height:1.7">
+      以下の内容を含む提出用ZIPパッケージを生成します：<br>
+      <span style="display:block;margin:10px 0 0 8px">
+        📄 <strong>01_概要.pdf</strong> — 証拠サマリー（主要提出書類）<br>
+        📸 <strong>02_スクリーンショット/</strong> — PNG画像群<br>
+        🌐 <strong>03_アーカイブHTML/</strong> — 静的HTMLアーカイブ<br>
+        🔧 <strong>04_技術情報/</strong> — manifest.json・hashes.txt<br>
+        📋 <strong>README.txt</strong> — ファイルの見方・注意事項
+      </span>
+    </div>
+    <div class="wayback-progress" id="submit-progress">
+      <div class="spinner"></div>
+      <span id="submit-progress-msg">PDFを生成中… しばらくお待ちください</span>
+    </div>
+    <div class="modal-actions" id="submit-modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('submit-modal')">キャンセル</button>
+      <button class="btn btn-submit" id="confirm-submit-btn" onclick="confirmSubmit()">📤 生成してダウンロード</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== archive.today 登録モーダル ===== -->
+<div class="modal-overlay" id="archivetoday-modal" onclick="handleOverlayClick(event,'archivetoday-modal')">
+  <div class="modal" style="width:500px;max-width:calc(100vw - 48px)">
+    <div class="modal-icon">🗃️</div>
+    <div class="modal-title" id="archivetoday-modal-title">archive.today に登録</div>
+    <div class="modal-case-info" id="archivetoday-case-info"></div>
+    <div id="archivetoday-modal-body" style="font-size:13px;color:var(--text-sub)">
+      archive.today（archive.ph）にこの投稿URLのスナップショットを登録します。<br>
+      登録完了まで最大3分かかる場合があります。<br><br>
+      <span style="color:#b45309">⚠️ Cloudflare 保護により自動登録がブロックされる場合があります。失敗時は archive.ph が自動で開きます。</span>
+    </div>
+    <div class="wayback-progress" id="archivetoday-progress" style="background:#fff8f0;border-color:#ffd0a0">
+      <div class="spinner" style="border-color:#ffd0a0;border-top-color:#ff9500"></div>
+      <span id="archivetoday-progress-msg">archive.today に送信中… しばらくお待ちください</span>
+    </div>
+    <!-- 手動登録パネル（自動登録失敗時に表示） -->
+    <div id="archivetoday-manual-panel" style="display:none;margin-top:14px">
+      <div style="background:#fff8f0;border:1px solid #ffd0a0;border-radius:8px;padding:12px 14px;font-size:13px;margin-bottom:10px">
+        <strong style="color:#92400e">🌐 archive.ph が自動で開きました。</strong><br>
+        <span style="color:var(--text-sub);font-size:12px">
+          ページ上の入力欄にURLが貼られているので「Save」を押してください。<br>
+          完了したらアーカイブURLをコピーして下の欄に貼り付けてください。
+        </span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="url" id="archivetoday-manual-url"
+               placeholder="https://archive.ph/xxxxxx"
+               style="flex:1;padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;outline:none;background:var(--bg);min-width:0"
+               oninput="updateManualRecordBtn()"
+               onkeydown="if(event.key==='Enter')recordManualArchive()">
+        <button class="btn btn-archivetoday" id="manual-record-btn"
+                onclick="recordManualArchive()" disabled style="white-space:nowrap">記録する</button>
+      </div>
+      <div style="margin-top:6px;font-size:11px;color:var(--text-sub)">
+        archive.ph が開かない場合は
+        <a id="archivetoday-manual-link" href="https://archive.ph/" target="_blank" rel="noopener"
+           style="color:var(--blue)">こちら</a>から手動で登録してください。
+      </div>
+    </div>
+    <div class="modal-actions" id="archivetoday-modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('archivetoday-modal')">キャンセル</button>
+      <button class="btn btn-archivetoday" id="confirm-archivetoday-btn" onclick="confirmArchiveToday()">🗃️ 登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 証拠保全進捗モーダル ===== -->
+<div class="modal-overlay" id="capture-modal" onclick="handleOverlayClick(event,'capture-modal')">
+  <div class="modal capture-progress-modal">
+    <div class="modal-icon" id="capture-modal-icon">📡</div>
+    <div class="modal-title" id="capture-modal-title">証拠保全を実行中…</div>
+    <div style="font-size:12px;color:var(--text-sub);margin-bottom:14px;word-break:break-all"
+         id="capture-modal-url"></div>
+    <div class="capture-progress-wrap">
+      <div class="capture-progress-fill" id="capture-progress-fill"></div>
+    </div>
+    <div class="capture-progress-stage" id="capture-progress-stage">準備中…</div>
+    <div class="capture-log" id="capture-log"></div>
+    <div class="modal-actions" id="capture-modal-actions" style="display:none">
+      <button class="btn btn-primary" onclick="closeModal('capture-modal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== タグ編集モーダル ===== -->
+<div class="modal-overlay" id="tags-modal" onclick="handleOverlayClick(event,'tags-modal')">
+  <div class="modal">
+    <div class="modal-icon">🏷️</div>
+    <div class="modal-title">タグを編集</div>
+    <div class="modal-case-info" id="tags-case-info"></div>
+    <div style="font-size:12px;color:var(--text-sub);margin-bottom:8px">
+      🔒 <code style="font-size:11px">x-uid-</code> タグは内部IDから自動生成されたタグです（削除不可）。
+    </div>
+    <div class="tag-edit-list" id="tag-edit-list"></div>
+    <div class="tag-input-row">
+      <input class="tag-text-input" type="text" id="new-tag-input"
+             placeholder="新しいタグ（例：侮辱案件・2026年3月）"
+             maxlength="50"
+             onkeydown="if(event.key==='Enter')addTag()">
+      <button class="btn btn-primary" onclick="addTag()">追加</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('tags-modal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== タイムライン（差分監視）モーダル ===== -->
+<div class="modal-overlay" id="timeline-modal" onclick="handleOverlayClick(event,'timeline-modal')">
+  <div class="modal timeline-modal">
+    <div class="modal-icon">📊</div>
+    <div class="modal-title">差分監視タイムライン</div>
+    <div class="modal-case-info" id="timeline-case-info"></div>
+    <div class="timeline-config" id="timeline-config"></div>
+    <div class="timeline-list" id="timeline-list"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('timeline-modal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== スレッド割り当てモーダル ===== -->
+<div class="modal-overlay" id="thread-modal" onclick="handleOverlayClick(event,'thread-modal')">
+  <div class="modal">
+    <div class="modal-icon">🔗</div>
+    <div class="modal-title" id="thread-modal-title">スレッドに追加</div>
+    <div class="modal-case-info" id="thread-case-info"></div>
+
+    <div class="settings-section-label">既存スレッドを選択</div>
+    <select id="thread-assign-select"
+            style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);outline:none;margin-bottom:16px;color:var(--text)">
+      <option value="">📂 未分類（スレッドなし）</option>
+    </select>
+
+    <div class="settings-section-label">または新規スレッドを作成して追加</div>
+    <div style="display:flex;gap:8px">
+      <input class="settings-dir-input" type="text" id="new-thread-inline-input"
+             placeholder="新しいスレッド名（例：たかなさん侮辱事件）" maxlength="100"
+             onkeydown="if(event.key==='Enter'&&!event.isComposing)createAndAssignThread()">
+      <button class="btn btn-primary btn-sm" onclick="createAndAssignThread()" style="white-space:nowrap;flex-shrink:0">作成して追加</button>
+    </div>
+
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn btn-secondary" onclick="closeModal('thread-modal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveThreadAssignment()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 新規スレッド作成モーダル ===== -->
+<div class="modal-overlay" id="new-thread-modal" onclick="handleOverlayClick(event,'new-thread-modal')">
+  <div class="modal" style="width:420px">
+    <div class="modal-icon">🧵</div>
+    <div class="modal-title">新規スレッドを作成</div>
+    <div class="modal-subtitle" style="margin-bottom:16px">関連する案件をまとめるグループです</div>
+    <input class="settings-dir-input" type="text" id="new-thread-modal-name"
+           placeholder="スレッド名（例：たかなさん侮辱事件）" maxlength="100"
+           onkeydown="if(event.key==='Enter'&&!event.isComposing)confirmNewThread()">
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn btn-secondary" onclick="closeModal('new-thread-modal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="confirmNewThread()">作成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== スレッド管理モーダル ===== -->
+<div class="modal-overlay" id="thread-manage-modal" onclick="handleOverlayClick(event,'thread-manage-modal')">
+  <div class="modal" style="width:540px;max-width:calc(100vw - 48px)">
+    <div class="modal-icon">📋</div>
+    <div class="modal-title">スレッド管理</div>
+    <div class="modal-subtitle" style="margin-bottom:16px">スレッドの名前変更・削除ができます</div>
+    <div class="thread-manage-list" id="thread-manage-list"></div>
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn btn-secondary" onclick="closeModal('thread-manage-modal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 設定モーダル ===== -->
+<div class="modal-overlay" id="settings-modal" onclick="handleOverlayClick(event,'settings-modal')">
+  <div class="modal settings-modal">
+    <div class="modal-icon">⚙️</div>
+    <div class="modal-title">設定</div>
+    <div class="modal-subtitle" style="margin-bottom:20px">エビデンスフォルダと保存先の管理</div>
+
+    <div class="settings-section-label">現在のエビデンスフォルダ</div>
+    <div class="settings-dir-display" id="settings-current-dir">読み込み中…</div>
+
+    <div class="settings-section-label" style="margin-bottom:6px">フォルダを変更</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <input class="settings-dir-input" type="text" id="settings-dir-input"
+             placeholder="/Users/yourname/Documents/evidence"
+             onkeydown="if(event.key==='Enter')saveSettings()">
+      <button class="btn btn-secondary" id="settings-pick-btn"
+              onclick="pickDir()" style="white-space:nowrap;flex-shrink:0">📂 選択…</button>
+    </div>
+    <div class="settings-hint">
+      📌 設定は <code style="font-size:10px">~/.t-evidence-vault/config.json</code> に保存され、次回起動時も引き継がれます。<br>
+      変更後は案件一覧が自動的に更新されます。
+    </div>
+
+    <div class="modal-actions" style="margin-top:24px">
+      <button class="btn btn-secondary" onclick="closeModal('settings-modal')">キャンセル</button>
+      <button class="btn btn-primary" id="settings-save-btn" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== トースト ===== -->
+<div id="toast"></div>
+
+<script>
+  let allCases   = [];
+  let allThreads = [];
+  let activeThreadId = '';           // '' = 未分類ビュー、'th_xxx' = スレッドビュー
+  let pendingDeleteCaseId       = null;
+  let pendingNotesCaseId        = null;
+  let pendingWaybackCaseId      = null;
+  let pendingArchiveTodayCaseId = null;
+  let pendingSubmitCaseId       = null;
+  let pendingThreadCaseId       = null;
+
+  // ===== 初期化 =====
+  loadCases();
+
+  async function loadCases() {
+    document.getElementById('table-container').innerHTML = '<div class="loading">読み込み中…</div>';
+    try {
+      const [casesRes, threadsRes] = await Promise.all([
+        fetch('/api/cases'),
+        fetch('/api/threads'),
+      ]);
+      if (!casesRes.ok) throw new Error(`HTTP ${casesRes.status}`);
+      const casesData  = await casesRes.json();
+      const threadsData = threadsRes.ok ? await threadsRes.json() : { threads: [] };
+      allCases   = casesData.cases   ?? [];
+      allThreads = threadsData.threads ?? [];
+      updateStats();
+      renderThreadSelect();
+      filterTable();
+    } catch (e) {
+      document.getElementById('table-container').innerHTML =
+        `<div class="empty-state"><span class="icon">⚠️</span><p>データ取得失敗: ${e.message}</p></div>`;
+    }
+  }
+
+  // ===== 統計 =====
+  function updateStats() {
+    document.getElementById('stat-total').textContent = allCases.length;
+    document.getElementById('stat-wayback').textContent =
+      allCases.filter(c => c.wayback?.success && c.wayback?.archivedUrl).length;
+    document.getElementById('stat-archivetoday').textContent =
+      allCases.filter(c => c.archiveToday?.success && c.archiveToday?.archivedUrl).length;
+    document.getElementById('stat-errors').textContent =
+      allCases.filter(c => c.errors?.length > 0).length;
+    document.getElementById('stat-monitor').textContent =
+      allCases.filter(c => c.monitor?.enabled).length;
+  }
+
+  // ===== テーブル描画 =====
+  function renderTable(cases) {
+    if (cases.length === 0) {
+      document.getElementById('table-container').innerHTML =
+        `<div class="empty-state"><span class="icon">📭</span>
+         <p>案件がありません。上の入力欄にURLを入れて「保全を開始」してください。</p></div>`;
+      return;
+    }
+
+    const rows = cases.map(c => `
+      <tr data-caseid="${esc(c.caseId)}">
+        <td class="td-date">${activeThreadId
+          ? (formatDate(c.mainPostPostedAt) || formatDate(c.capturedAtLocal))
+          : formatDate(c.capturedAtLocal)}</td>
+        <td class="td-caseid">${esc(c.caseId)}</td>
+        <td class="td-account">
+          <div class="display-name">${esc(c.targetAccountDisplayName ?? '不明')}</div>
+          <div class="handle">${esc(c.targetAccountHandle ?? '')}</div>
+          ${tagsHtml(c)}
+          ${!activeThreadId && c.threadId ? threadBadgeHtml(c) : ''}
+        </td>
+        <td class="td-post">
+          <div class="post-excerpt">${esc(c.mainPostText ?? '（本文なし）')}</div>
+        </td>
+        <td class="td-notes" onclick="showNotesModal('${esc(c.caseId)}')">
+          ${c.notes
+            ? `<div class="notes-text" title="${esc(c.notes)}">${esc(c.notes)}</div>`
+            : `<div class="notes-empty">+ メモを追加</div>`}
+        </td>
+        <td>
+          <div class="archive-badges">
+            ${waybackBadge(c.wayback)}
+            ${archiveTodayBadge(c.archiveToday)}
+            ${monitorBadge(c)}
+          </div>
+        </td>
+        <td class="td-actions">
+          <div class="action-group">
+            <button class="btn btn-secondary btn-sm" onclick="openFolder('${esc(c.caseId)}')">📂</button>
+            <button class="btn btn-secondary btn-sm" onclick="showThreadModal('${esc(c.caseId)}')" title="${c.threadId ? 'スレッドを変更・解除' : 'スレッドに追加'}">🔗</button>
+            ${c.wayback?.success && c.wayback?.archivedUrl
+              ? `<a class="btn btn-secondary btn-sm" href="${esc(c.wayback.archivedUrl)}" target="_blank" rel="noopener" title="Wayback で見る">🌐</a>`
+              : `<button class="btn btn-wayback btn-sm" onclick="showWaybackModal('${esc(c.caseId)}')" title="Wayback Machine に登録">📡</button>`}
+            ${c.archiveToday?.success && c.archiveToday?.archivedUrl
+              ? `<a class="btn btn-secondary btn-sm" href="${esc(c.archiveToday.archivedUrl)}" target="_blank" rel="noopener" title="archive.today で見る">🗃️</a>`
+              : `<button class="btn btn-archivetoday btn-sm" onclick="showArchiveTodayModal('${esc(c.caseId)}')" title="archive.today に登録">🗃️</button>`}
+            <button class="btn btn-secondary btn-sm" onclick="showNotesModal('${esc(c.caseId)}')">📝</button>
+            <button class="btn btn-secondary btn-sm" id="check-btn-${esc(c.caseId)}" onclick="runCheck('${esc(c.caseId)}')" title="今すぐ差分チェック">🔍</button>
+            <button class="btn btn-secondary btn-sm" onclick="showTimelineModal('${esc(c.caseId)}')" title="監視タイムライン">📊</button>
+            <button class="btn btn-submit btn-sm" onclick="showSubmitModal('${esc(c.caseId)}')">📤</button>
+            <button class="btn btn-danger btn-sm" onclick="showDeleteModal('${esc(c.caseId)}')">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    document.getElementById('table-container').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>${activeThreadId ? '投稿日時' : '取得日時'}</th><th>案件ID</th><th>アカウント</th>
+            <th>投稿内容</th><th>メモ</th><th>アーカイブ</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  // ===== 検索・スレッドフィルター =====
+  function getFilteredCases() {
+    // 1. スレッドフィルター
+    let cases;
+    if (!activeThreadId) {
+      // 未分類のみ表示
+      cases = allCases.filter(c => !c.threadId);
+    } else {
+      // 選択スレッドの案件を投稿日時昇順（ツイート時系列）で表示
+      cases = allCases.filter(c => c.threadId === activeThreadId);
+      cases = [...cases].sort((a, b) => {
+        const ta = a.mainPostPostedAt ?? a.capturedAtUtc ?? '';
+        const tb = b.mainPostPostedAt ?? b.capturedAtUtc ?? '';
+        return ta.localeCompare(tb);
+      });
+    }
+    // 2. テキスト検索
+    const q = (document.getElementById('search-input')?.value ?? '').toLowerCase();
+    if (q) {
+      cases = cases.filter(c => {
+        const tagStr = (c.tags ?? []).join(' ');
+        const internalId = c.targetAccountInternalId ?? '';
+        return [c.targetAccountHandle, c.targetAccountDisplayName, c.mainPostText,
+                c.caseId, c.notes, tagStr, internalId]
+          .some(v => (v ?? '').toLowerCase().includes(q));
+      });
+    }
+    return cases;
+  }
+
+  function filterTable() { renderTable(getFilteredCases()); }
+
+  // ===== フォルダを開く =====
+  async function openFolder(caseId) {
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/open`, { method: 'POST' });
+      if (!res.ok) throw new Error((await res.json()).error ?? `HTTP ${res.status}`);
+      showToast('📂 Finder でフォルダを開きました', 'success');
+    } catch (e) { showToast(`フォルダを開けませんでした: ${e.message}`, 'error'); }
+  }
+
+  // ===== 削除モーダル =====
+  function showDeleteModal(caseId) {
+    pendingDeleteCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('delete-case-info').innerHTML = caseInfoHtml(c, caseId);
+    openModal('delete-modal');
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteCaseId) return;
+    const caseId = pendingDeleteCaseId;
+    const btn = document.getElementById('confirm-delete-btn');
+    btn.disabled = true; btn.textContent = '削除中…';
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      closeModal('delete-modal');
+      showToast(`✅ ${caseId} を削除しました`, 'success');
+      allCases = allCases.filter(c => c.caseId !== caseId);
+      updateStats(); filterTable();
+    } catch (e) {
+      showToast(`削除失敗: ${e.message}`, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = '削除する';
+    }
+  }
+
+  // ===== メモモーダル =====
+  function showNotesModal(caseId) {
+    pendingNotesCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('notes-case-info').innerHTML = caseInfoHtml(c, caseId);
+    document.getElementById('notes-textarea').value = c?.notes ?? '';
+    openModal('notes-modal');
+    setTimeout(() => document.getElementById('notes-textarea').focus(), 250);
+  }
+
+  async function saveNotes() {
+    if (!pendingNotesCaseId) return;
+    const caseId = pendingNotesCaseId;
+    const notes = document.getElementById('notes-textarea').value;
+    const btn = document.getElementById('save-notes-btn');
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/notes`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      // ローカルを更新して再描画
+      const c = allCases.find(x => x.caseId === caseId);
+      if (c) c.notes = data.notes;
+      closeModal('notes-modal');
+      showToast('📝 メモを保存しました', 'success');
+      filterTable();
+    } catch (e) {
+      showToast(`保存失敗: ${e.message}`, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = '保存';
+    }
+  }
+
+  // ===== Wayback モーダル =====
+  function showWaybackModal(caseId) {
+    pendingWaybackCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    const isRetry = c?.wayback && !c.wayback.success;
+    document.getElementById('wayback-modal-title').textContent =
+      isRetry ? '📡 Wayback Machine に再登録' : '📡 Wayback Machine に登録';
+    document.getElementById('wayback-case-info').innerHTML = caseInfoHtml(c, caseId);
+    document.getElementById('wayback-modal-body').innerHTML =
+      `Internet Archive の Wayback Machine にこの投稿URLを登録します。<br>` +
+      `登録完了まで最大2分かかる場合があります。`;
+    document.getElementById('wayback-progress').classList.remove('show');
+    document.getElementById('wayback-modal-actions').style.display = '';
+    document.getElementById('confirm-wayback-btn').disabled = false;
+    document.getElementById('confirm-wayback-btn').textContent = '📡 登録する';
+    openModal('wayback-modal');
+  }
+
+  async function confirmWayback() {
+    if (!pendingWaybackCaseId) return;
+    const caseId = pendingWaybackCaseId;
+    const btn = document.getElementById('confirm-wayback-btn');
+    btn.disabled = true;
+
+    // 進捗表示
+    document.getElementById('wayback-progress').classList.add('show');
+    document.getElementById('wayback-modal-actions').style.display = 'none';
+
+    const msgs = [
+      'Wayback Machine に送信中…',
+      'ジョブ受理待ち…',
+      'スナップショット取得中… (最大2分)',
+      'もうしばらくお待ちください…',
+    ];
+    let msgIdx = 0;
+    const msgTimer = setInterval(() => {
+      msgIdx = Math.min(msgIdx + 1, msgs.length - 1);
+      document.getElementById('wayback-progress-msg').textContent = msgs[msgIdx];
+    }, 20000);
+
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/wayback`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(150_000),  // 2.5分
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      const wb = data.wayback;
+      // ローカルを更新
+      const c = allCases.find(x => x.caseId === caseId);
+      if (c) c.wayback = wb;
+
+      closeModal('wayback-modal');
+
+      if (wb?.success && wb?.archivedUrl) {
+        const freshnessMsg = wb.freshness === 'fresh' ? '新規スナップショット取得'
+          : wb.freshness === 'recent' ? `既存スナップショット流用（${Math.round((wb.ageSeconds??0)/60)}分前）`
+          : `古いスナップショット（${Math.round((wb.ageSeconds??0)/3600)}時間前）`;
+        showToast(`✅ Wayback 登録完了\n${freshnessMsg}`, 'success');
+      } else {
+        showToast(`❌ Wayback 登録失敗\n${wb?.error ?? '不明なエラー'}`, 'error');
+      }
+      updateStats(); filterTable();
+    } catch (e) {
+      closeModal('wayback-modal');
+      showToast(`Wayback 登録エラー: ${e.message}`, 'error');
+    } finally {
+      clearInterval(msgTimer);
+    }
+  }
+
+  // ===== モーダル共通 =====
+  function openModal(id) {
+    document.getElementById(id).classList.add('active');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+    if (id === 'delete-modal')        pendingDeleteCaseId       = null;
+    if (id === 'notes-modal')         pendingNotesCaseId        = null;
+    if (id === 'wayback-modal')       pendingWaybackCaseId      = null;
+    if (id === 'archivetoday-modal') {
+      pendingArchiveTodayCaseId = null;
+      const btn = document.getElementById('confirm-archivetoday-btn');
+      if (btn) btn.style.display = '';
+    }
+    if (id === 'submit-modal')        pendingSubmitCaseId       = null;
+    if (id === 'tags-modal')          pendingTagsCaseId         = null;
+    if (id === 'timeline-modal')      pendingTimelineCaseId     = null;
+    if (id === 'settings-modal')       { /* no pending state */ }
+    if (id === 'thread-modal')         pendingThreadCaseId = null;
+    if (id === 'new-thread-modal')     { /* no pending state */ }
+    if (id === 'thread-manage-modal')  { editingThreadId = null; }
+    if (id === 'capture-modal' && captureEvtSource) {
+      captureEvtSource.close();
+      captureEvtSource = null;
+    }
+  }
+  function handleOverlayClick(e, id) {
+    if (e.target === document.getElementById(id)) closeModal(id);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      ['delete-modal','notes-modal','wayback-modal','archivetoday-modal','submit-modal',
+       'capture-modal','tags-modal','timeline-modal','settings-modal',
+       'thread-modal','new-thread-modal','thread-manage-modal'].forEach(id => {
+        if (document.getElementById(id).classList.contains('active')) closeModal(id);
+      });
+    }
+  });
+
+  // ===== 提出パッケージモーダル =====
+  function showSubmitModal(caseId) {
+    pendingSubmitCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('submit-case-info').innerHTML = caseInfoHtml(c, caseId);
+    document.getElementById('submit-progress').classList.remove('show');
+    document.getElementById('submit-modal-actions').style.display = '';
+    document.getElementById('confirm-submit-btn').disabled = false;
+    document.getElementById('confirm-submit-btn').textContent = '📤 生成してダウンロード';
+    openModal('submit-modal');
+  }
+
+  async function confirmSubmit() {
+    if (!pendingSubmitCaseId) return;
+    const caseId = pendingSubmitCaseId;
+    const btn = document.getElementById('confirm-submit-btn');
+    btn.disabled = true;
+
+    document.getElementById('submit-progress').classList.add('show');
+    document.getElementById('submit-modal-actions').style.display = 'none';
+
+    const msgs = ['PDFを生成中…', 'ZIPパッケージを作成中…', 'もうしばらくお待ちください…'];
+    let msgIdx = 0;
+    const msgTimer = setInterval(() => {
+      msgIdx = Math.min(msgIdx + 1, msgs.length - 1);
+      document.getElementById('submit-progress-msg').textContent = msgs[msgIdx];
+    }, 8000);
+
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/submit`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(120_000),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      closeModal('submit-modal');
+      showToast(`✅ 提出パッケージを生成しました\nダウンロードを開始します`, 'success');
+
+      // ダウンロードをトリガー
+      const a = document.createElement('a');
+      a.href = data.downloadUrl;
+      a.download = data.zipFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (e) {
+      closeModal('submit-modal');
+      showToast(`提出パッケージ生成失敗:\n${e.message}`, 'error');
+    } finally {
+      clearInterval(msgTimer);
+      btn.disabled = false;
+      btn.textContent = '📤 生成してダウンロード';
+    }
+  }
+
+  // ===== 案件情報HTML（モーダル内共通）=====
+  function caseInfoHtml(c, caseId) {
+    if (!c) return `<div class="info-row"><span class="info-label">案件ID</span><span class="info-val">${esc(caseId)}</span></div>`;
+    return `
+      <div class="info-row"><span class="info-label">案件ID</span><span class="info-val">${esc(c.caseId)}</span></div>
+      <div class="info-row"><span class="info-label">アカウント</span><span class="info-val">${esc(c.targetAccountDisplayName??'')} ${esc(c.targetAccountHandle??'')}</span></div>
+      <div class="info-row"><span class="info-label">取得日時</span><span class="info-val">${esc(c.capturedAtLocal??'')}</span></div>
+      ${c.mainPostText ? `<div class="info-row"><span class="info-label">投稿内容</span><span class="info-val">${esc(c.mainPostText.slice(0,80))}${c.mainPostText.length>80?'…':''}</span></div>` : ''}
+    `;
+  }
+
+  // ===== Wayback バッジ =====
+  function waybackBadge(wb) {
+    if (!wb) return `<span class="badge badge-none" title="Wayback 未登録">WB—</span>`;
+    if (!wb.success) {
+      const isBlocked = wb.error && (wb.error.includes('拒否') || wb.error.includes('blocked'));
+      return isBlocked
+        ? `<span class="badge badge-blocked" title="${esc(wb.error??'')}">WB🚫</span>`
+        : `<span class="badge badge-error" title="${esc(wb.error??'')}">WB❌</span>`;
+    }
+    if (wb.freshness === 'fresh')  return `<span class="badge badge-fresh" title="Wayback 新規スナップショット">WB✅</span>`;
+    if (wb.freshness === 'recent') return `<span class="badge badge-recent" title="${Math.round((wb.ageSeconds??0)/60)}分前のスナップショット">WB⚠️</span>`;
+    if (wb.freshness === 'stale')  return `<span class="badge badge-stale" title="${Math.round((wb.ageSeconds??0)/3600)}時間前のスナップショット">WB⚠️</span>`;
+    if (wb.archivedUrl) return `<span class="badge badge-fresh" title="Wayback 登録済み">WB✅</span>`;
+    return `<span class="badge badge-none">WB—</span>`;
+  }
+
+  // ===== archive.today バッジ =====
+  function archiveTodayBadge(at) {
+    if (!at) return `<span class="badge badge-none" title="archive.today 未登録">AT—</span>`;
+    if (!at.success) {
+      const isBlocked = at.error && (at.error.includes('Cloudflare') || at.error.includes('拒否'));
+      return isBlocked
+        ? `<span class="badge badge-blocked" title="${esc(at.error??'')}">AT🚫</span>`
+        : `<span class="badge badge-error" title="${esc(at.error??'')}">AT❌</span>`;
+    }
+    if (at.archivedUrl) return `<span class="badge badge-fresh" title="archive.today 登録済み">AT✅</span>`;
+    return `<span class="badge badge-none">AT—</span>`;
+  }
+
+  // ===== archive.today モーダル =====
+  function showArchiveTodayModal(caseId) {
+    pendingArchiveTodayCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    const isRetry = c?.archiveToday && !c.archiveToday.success;
+    document.getElementById('archivetoday-modal-title').textContent =
+      isRetry ? '🗃️ archive.today に再登録' : '🗃️ archive.today に登録';
+    document.getElementById('archivetoday-case-info').innerHTML = caseInfoHtml(c, caseId);
+    document.getElementById('archivetoday-modal-body').style.display = '';
+    document.getElementById('archivetoday-progress').classList.remove('show');
+    document.getElementById('archivetoday-manual-panel').style.display = 'none';
+    document.getElementById('archivetoday-manual-url').value = '';
+    document.getElementById('manual-record-btn').disabled = true;
+    document.getElementById('archivetoday-modal-actions').style.display = '';
+    document.getElementById('confirm-archivetoday-btn').disabled = false;
+    document.getElementById('confirm-archivetoday-btn').textContent = '🗃️ 登録する';
+    // archive.ph へのリンクURLにソースURLを含める
+    const sourceUrl = c?.sourceUrl ?? '';
+    document.getElementById('archivetoday-manual-link').href =
+      `https://archive.ph/?url=${encodeURIComponent(sourceUrl)}`;
+    openModal('archivetoday-modal');
+  }
+
+  async function confirmArchiveToday() {
+    if (!pendingArchiveTodayCaseId) return;
+    const caseId = pendingArchiveTodayCaseId;
+    const btn = document.getElementById('confirm-archivetoday-btn');
+    btn.disabled = true;
+
+    document.getElementById('archivetoday-progress').classList.add('show');
+    document.getElementById('archivetoday-modal-actions').style.display = 'none';
+
+    const c = allCases.find(x => x.caseId === caseId);
+    const sourceUrl = c?.sourceUrl ?? '';
+
+    const msgs = [
+      'archive.today に送信中…',
+      'WIPページをポーリング中…',
+      'スナップショット処理中… (最大3分)',
+      'もうしばらくお待ちください…',
+    ];
+    let msgIdx = 0;
+    const msgTimer = setInterval(() => {
+      msgIdx = Math.min(msgIdx + 1, msgs.length - 1);
+      document.getElementById('archivetoday-progress-msg').textContent = msgs[msgIdx];
+    }, 30000);
+
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/archivetoday`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(200_000),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      const at = data.archiveToday;
+      if (c) c.archiveToday = at;
+
+      if (at?.success && at?.archivedUrl) {
+        // 自動登録成功
+        closeModal('archivetoday-modal');
+        showToast(`✅ archive.today 登録完了\n${at.archivedUrl}`, 'success');
+        updateStats(); filterTable();
+      } else {
+        // 自動登録失敗 → モーダルを開いたまま手動パネルへ
+        clearInterval(msgTimer);
+        document.getElementById('archivetoday-progress').classList.remove('show');
+        document.getElementById('archivetoday-modal-body').style.display = 'none';
+        document.getElementById('archivetoday-modal-title').textContent = '🗃️ 手動で archive.ph に登録';
+
+        // archive.ph を自動で開く（URLをプリセット）
+        const archivePhUrl = `https://archive.ph/?url=${encodeURIComponent(sourceUrl)}`;
+        window.open(archivePhUrl, '_blank', 'noopener');
+
+        // 手動パネルを表示
+        document.getElementById('archivetoday-manual-link').href = archivePhUrl;
+        document.getElementById('archivetoday-manual-panel').style.display = 'block';
+        document.getElementById('archivetoday-modal-actions').style.display = '';
+        document.getElementById('confirm-archivetoday-btn').style.display = 'none';
+        // 「閉じる」だけ見えるようにする
+        updateStats(); filterTable();
+      }
+    } catch (e) {
+      clearInterval(msgTimer);
+      document.getElementById('archivetoday-progress').classList.remove('show');
+      document.getElementById('archivetoday-modal-body').style.display = 'none';
+      document.getElementById('archivetoday-modal-title').textContent = '🗃️ 手動で archive.ph に登録';
+
+      const archivePhUrl = `https://archive.ph/?url=${encodeURIComponent(sourceUrl)}`;
+      window.open(archivePhUrl, '_blank', 'noopener');
+
+      document.getElementById('archivetoday-manual-link').href = archivePhUrl;
+      document.getElementById('archivetoday-manual-panel').style.display = 'block';
+      document.getElementById('archivetoday-modal-actions').style.display = '';
+      document.getElementById('confirm-archivetoday-btn').style.display = 'none';
+    } finally {
+      clearInterval(msgTimer);
+    }
+  }
+
+  function updateManualRecordBtn() {
+    const url = document.getElementById('archivetoday-manual-url').value.trim();
+    document.getElementById('manual-record-btn').disabled =
+      !url.startsWith('http') || !url.includes('archive');
+  }
+
+  async function recordManualArchive() {
+    if (!pendingArchiveTodayCaseId) return;
+    const caseId = pendingArchiveTodayCaseId;
+    const archivedUrl = document.getElementById('archivetoday-manual-url').value.trim();
+    if (!archivedUrl) return;
+
+    const btn = document.getElementById('manual-record-btn');
+    btn.disabled = true; btn.textContent = '記録中…';
+
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/archivetoday/manual`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archivedUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      const c = allCases.find(x => x.caseId === caseId);
+      if (c) c.archiveToday = data.archiveToday;
+
+      closeModal('archivetoday-modal');
+      showToast(`✅ archive.today URL を記録しました\n${archivedUrl}`, 'success');
+      updateStats(); filterTable();
+    } catch (e) {
+      showToast(`記録失敗: ${e.message}`, 'error');
+      btn.disabled = false; btn.textContent = '記録する';
+    }
+  }
+
+  // ===== ユーティリティ =====
+  function formatDate(local) {
+    const m = String(local??'').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+    if (!m) return local ?? '—';
+    return `${m[1]}/${parseInt(m[2])}/${parseInt(m[3])} ${m[4]}:${m[5]}`;
+  }
+
+  function esc(s) {
+    return String(s??'')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function enc(s) { return encodeURIComponent(s); }
+
+  // ===== 証拠保全（SSE）=====
+  let captureEvtSource = null;
+
+  function updateCaptureBtn() {
+    const url = document.getElementById('capture-url-input').value.trim();
+    document.getElementById('capture-start-btn').disabled = !url;
+  }
+
+  async function startCapture() {
+    const url = document.getElementById('capture-url-input').value.trim();
+    if (!url) return;
+    const notes = document.getElementById('capture-notes-input').value.trim();
+
+    // モーダルをリセットして開く
+    document.getElementById('capture-modal-icon').textContent = '📡';
+    document.getElementById('capture-modal-title').textContent = '証拠保全を実行中…';
+    document.getElementById('capture-modal-url').textContent = url;
+    document.getElementById('capture-progress-fill').style.width = '0%';
+    document.getElementById('capture-progress-stage').textContent = 'サーバーに接続中…';
+    document.getElementById('capture-log').innerHTML = '';
+    document.getElementById('capture-modal-actions').style.display = 'none';
+    openModal('capture-modal');
+
+    try {
+      // キャプチャ開始リクエスト
+      const res = await fetch('/api/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, notes: notes || undefined, singleFile: true }),
+      });
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error ?? `HTTP ${res.status}`);
+      }
+      const { captureId } = await res.json();
+
+      // SSE ストリームに接続
+      if (captureEvtSource) captureEvtSource.close();
+      captureEvtSource = new EventSource(`/api/capture/${captureId}/stream`);
+
+      captureEvtSource.addEventListener('progress', (e) => {
+        const d = JSON.parse(e.data);
+        document.getElementById('capture-progress-fill').style.width = `${d.percent}%`;
+        document.getElementById('capture-progress-stage').textContent = d.message;
+        const log = document.getElementById('capture-log');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.textContent = `[${String(d.percent).padStart(3)}%] ${d.message}`;
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+      });
+
+      captureEvtSource.addEventListener('done', (e) => {
+        const d = JSON.parse(e.data);
+        captureEvtSource.close(); captureEvtSource = null;
+        document.getElementById('capture-progress-fill').style.width = '100%';
+        document.getElementById('capture-modal-actions').style.display = '';
+        const log = document.getElementById('capture-log');
+
+        if (d.success) {
+          document.getElementById('capture-modal-icon').textContent = '✅';
+          document.getElementById('capture-modal-title').textContent = '証拠保全が完了しました';
+          document.getElementById('capture-progress-stage').textContent = `案件ID: ${d.caseId}`;
+          const entry = document.createElement('div');
+          entry.className = 'log-entry success';
+          entry.textContent = `✅ 完了 — 案件ID: ${d.caseId}`;
+          log.appendChild(entry); log.scrollTop = log.scrollHeight;
+          // 入力欄をクリアして一覧を更新
+          document.getElementById('capture-url-input').value = '';
+          document.getElementById('capture-notes-input').value = '';
+          updateCaptureBtn();
+          loadCases();
+        } else {
+          document.getElementById('capture-modal-icon').textContent = '⚠️';
+          document.getElementById('capture-modal-title').textContent = '一部エラーがありました';
+          const errTxt = (d.errors ?? []).map(e2 => `[${e2.stage}] ${e2.message}`).join(' / ') || '詳細不明';
+          document.getElementById('capture-progress-stage').textContent = errTxt;
+          const entry = document.createElement('div');
+          entry.className = 'log-entry error';
+          entry.textContent = `⚠️ ${errTxt}`;
+          log.appendChild(entry); log.scrollTop = log.scrollHeight;
+          loadCases();
+        }
+      });
+
+      captureEvtSource.addEventListener('error', (e) => {
+        try {
+          const d = JSON.parse(e.data);
+          captureEvtSource.close(); captureEvtSource = null;
+          document.getElementById('capture-modal-icon').textContent = '❌';
+          document.getElementById('capture-modal-title').textContent = '証拠保全に失敗しました';
+          document.getElementById('capture-progress-stage').textContent = d.message ?? '不明なエラー';
+          const log = document.getElementById('capture-log');
+          const entry = document.createElement('div');
+          entry.className = 'log-entry error';
+          entry.textContent = `❌ ${d.message}`;
+          log.appendChild(entry); log.scrollTop = log.scrollHeight;
+          document.getElementById('capture-modal-actions').style.display = '';
+        } catch { /* ignore */ }
+      });
+
+      captureEvtSource.onerror = () => {
+        if (captureEvtSource && captureEvtSource.readyState === EventSource.CLOSED) return;
+        if (captureEvtSource) { captureEvtSource.close(); captureEvtSource = null; }
+        document.getElementById('capture-modal-icon').textContent = '❌';
+        document.getElementById('capture-modal-title').textContent = 'SSE 接続エラー';
+        document.getElementById('capture-progress-stage').textContent = 'サーバーとの接続が途切れました';
+        document.getElementById('capture-modal-actions').style.display = '';
+      };
+
+    } catch (err) {
+      document.getElementById('capture-modal-icon').textContent = '❌';
+      document.getElementById('capture-modal-title').textContent = 'エラーが発生しました';
+      document.getElementById('capture-progress-stage').textContent = err.message;
+      document.getElementById('capture-modal-actions').style.display = '';
+    }
+  }
+
+  // ===== タグ表示ヘルパー =====
+  function tagsHtml(c) {
+    const tags = c.tags ?? [];
+    const chips = tags.map(t => {
+      const isAuto = t.startsWith('x-uid-');
+      return `<span class="tag-badge ${isAuto ? 'tag-badge-auto' : ''}" title="${esc(t)}">${esc(t)}</span>`;
+    }).join('');
+    return `<div class="tag-list">${chips}<span class="tag-add" onclick="event.stopPropagation();showTagModal('${esc(c.caseId)}')">🏷️</span></div>`;
+  }
+
+  // ===== 監視バッジヘルパー =====
+  function monitorBadge(c) {
+    const m = c.monitor;
+    if (!m || !m.enabled) {
+      return `<span class="badge badge-monitor-off" onclick="toggleMonitor('${esc(c.caseId)}', true)" title="クリックで監視を開始">👁️ 監視OFF</span>`;
+    }
+    const next = m.nextCheckAt ? `次回: ${formatDateShort(m.nextCheckAt)}` : '';
+    return `<span class="badge badge-monitor-on" onclick="toggleMonitor('${esc(c.caseId)}', false)" title="${esc(next)}\nクリックで停止">👁️ 監視中</span>`;
+  }
+
+  // ===== タグ編集モーダル =====
+  let pendingTagsCaseId = null;
+
+  function showTagModal(caseId) {
+    pendingTagsCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('tags-case-info').innerHTML = caseInfoHtml(c, caseId);
+    renderTagEditList(c?.tags ?? []);
+    document.getElementById('new-tag-input').value = '';
+    openModal('tags-modal');
+    setTimeout(() => document.getElementById('new-tag-input').focus(), 250);
+  }
+
+  function renderTagEditList(tags) {
+    const list = document.getElementById('tag-edit-list');
+    if (tags.length === 0) {
+      list.innerHTML = '<span style="font-size:12px;color:var(--text-sub)">タグがありません</span>';
+      return;
+    }
+    list.innerHTML = tags.map(t => {
+      const isAuto = t.startsWith('x-uid-');
+      return `<span class="tag-edit-item ${isAuto ? 'tag-edit-item-auto' : ''}">
+        ${esc(t)}
+        ${isAuto ? '<span title="自動タグ（変更不可）" style="font-size:10px;margin-left:2px">🔒</span>'
+                 : `<button class="tag-del-btn" onclick="removeTag('${esc(t)}')">×</button>`}
+      </span>`;
+    }).join('');
+  }
+
+  async function addTag() {
+    if (!pendingTagsCaseId) return;
+    const input = document.getElementById('new-tag-input');
+    const newTag = input.value.trim();
+    if (!newTag) return;
+    if (newTag.startsWith('x-uid-')) { showToast('x-uid- から始まるタグは自動タグです', ''); return; }
+    const c = allCases.find(x => x.caseId === pendingTagsCaseId);
+    if ((c?.tags ?? []).includes(newTag)) { showToast('そのタグは既に存在します', ''); return; }
+    const manualTags = [...(c?.tags ?? []).filter(t => !t.startsWith('x-uid-')), newTag];
+    await saveTags(pendingTagsCaseId, manualTags);
+    input.value = '';
+    input.focus();
+  }
+
+  async function removeTag(tag) {
+    if (!pendingTagsCaseId) return;
+    const c = allCases.find(x => x.caseId === pendingTagsCaseId);
+    const manualTags = (c?.tags ?? []).filter(t => t !== tag && !t.startsWith('x-uid-'));
+    await saveTags(pendingTagsCaseId, manualTags);
+  }
+
+  async function saveTags(caseId, manualTags) {
+    const c = allCases.find(x => x.caseId === caseId);
+    const autoTags = (c?.tags ?? []).filter(t => t.startsWith('x-uid-'));
+    const allTagsToSave = [...autoTags, ...manualTags];
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/tags`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags: allTagsToSave }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      if (c) c.tags = data.tags;
+      renderTagEditList(data.tags);
+      filterTable();
+    } catch (e) {
+      showToast(`タグ保存失敗: ${e.message}`, 'error');
+    }
+  }
+
+  // ===== 監視トグル =====
+  async function toggleMonitor(caseId, enable) {
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/monitor`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enable }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      const c = allCases.find(x => x.caseId === caseId);
+      if (c) c.monitor = data.monitor;
+      showToast(enable ? '👁️ 監視を開始しました（6時間ごと・7日間）' : '👁️ 監視を停止しました', 'success');
+      updateStats(); filterTable();
+    } catch (e) {
+      showToast(`監視設定失敗: ${e.message}`, 'error');
+    }
+  }
+
+  // ===== 今すぐ差分チェック =====
+  async function runCheck(caseId) {
+    const btn = document.getElementById(`check-btn-${caseId}`);
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/check`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(60_000),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      const check = data.check;
+      const emojiMap = { unchanged:'✅', changed:'⚠️', deleted:'🗑️', locked:'🔒', suspended:'🚫', error:'❌' };
+      const msgMap = {
+        unchanged: '変化なし（確認済み）',
+        changed:   `変化を検知（${check.changes?.length ?? 0}件）`,
+        deleted:   '⚠️ 投稿が削除されました！',
+        locked:    '⚠️ アカウントが鍵化されました！',
+        suspended: '⚠️ アカウントが凍結されました！',
+        error:     `チェックエラー: ${check.errorMessage ?? '不明'}`,
+      };
+      const toastType = ['changed','deleted','locked','suspended'].includes(check.result) ? 'error'
+        : check.result === 'unchanged' ? 'success' : '';
+      showToast(`${emojiMap[check.result] ?? '❓'} ${msgMap[check.result] ?? check.result}`, toastType);
+      await loadCases();
+    } catch (e) {
+      showToast(`チェック失敗: ${e.message}`, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔍'; }
+    }
+  }
+
+  // ===== タイムラインモーダル =====
+  let pendingTimelineCaseId = null;
+
+  async function showTimelineModal(caseId) {
+    pendingTimelineCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('timeline-case-info').innerHTML = caseInfoHtml(c, caseId);
+    renderMonitorConfig(c?.monitor ?? null, caseId);
+    document.getElementById('timeline-list').innerHTML =
+      '<div style="text-align:center;padding:20px;color:var(--text-sub)">読み込み中…</div>';
+    openModal('timeline-modal');
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/monitor`);
+      const data = await res.json();
+      // monitor が更新されている場合はローカルにも反映
+      const localCase = allCases.find(x => x.caseId === caseId);
+      if (localCase && data.monitor) { localCase.monitor = data.monitor; renderMonitorConfig(data.monitor, caseId); }
+      renderTimeline(data.log);
+    } catch (e) {
+      document.getElementById('timeline-list').innerHTML =
+        `<div style="color:var(--red)">取得失敗: ${esc(e.message)}</div>`;
+    }
+  }
+
+  function renderMonitorConfig(monitor, caseId) {
+    const intervalLabel = { '6h':'6時間', '12h':'12時間', '24h':'24時間', '7d':'1週間' };
+    const endLabel = {
+      'afterDays':      monitor?.endAfterDays ? `${monitor.endAfterDays}日後に終了` : '日数指定',
+      'afterDetection': '変化検知で自動終了',
+      'manual':         '手動終了のみ',
+    };
+    const cfg = document.getElementById('timeline-config');
+    if (!monitor) {
+      cfg.innerHTML = `<span style="color:var(--text-sub)">監視は無効です。</span>
+        <button class="btn btn-primary btn-sm" onclick="toggleMonitor('${esc(caseId)}', true);closeModal('timeline-modal')">監視を開始する</button>`;
+      return;
+    }
+    cfg.innerHTML = `
+      <span>${monitor.enabled ? '✅ 監視中' : '⏸️ 停止中'}</span>
+      <span>間隔: ${intervalLabel[monitor.interval] ?? monitor.interval}</span>
+      <span>終了条件: ${endLabel[monitor.endCondition] ?? monitor.endCondition}</span>
+      ${monitor.lastChecked ? `<span>前回: ${formatDateShort(monitor.lastChecked)}</span>` : ''}
+      ${monitor.nextCheckAt && monitor.enabled ? `<span>次回: ${formatDateShort(monitor.nextCheckAt)}</span>` : ''}
+      <button class="btn btn-sm ${monitor.enabled ? 'btn-secondary' : 'btn-primary'}"
+              onclick="toggleMonitor('${esc(caseId)}', ${!monitor.enabled});closeModal('timeline-modal')">
+        ${monitor.enabled ? '⏸️ 停止' : '▶️ 再開'}
+      </button>`;
+  }
+
+  function renderTimeline(log) {
+    const list = document.getElementById('timeline-list');
+    if (!log || log.checks.length === 0) {
+      list.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-sub);font-size:13px">
+        まだチェック結果がありません。<br>
+        「🔍 今すぐチェック」ボタンまたは監視を有効にしてください。</div>`;
+      return;
+    }
+    const resultLabel = { unchanged:'変化なし', changed:'変化あり', deleted:'削除検知',
+                          locked:'鍵化検知', suspended:'凍結検知', error:'エラー' };
+    list.innerHTML = [...log.checks].reverse().map(ch => {
+      const cls = `tl-${ch.result}`;
+      const dotCls = `tl-dot-${ch.result}`;
+      const label = resultLabel[ch.result] ?? ch.result;
+      let detail = '';
+      if (ch.changes?.length) {
+        detail = ch.changes.map(d =>
+          `${esc(d.field)}: <s>${esc(String(d.previous ?? '?').slice(0,20))}</s>→${esc(String(d.current ?? '?').slice(0,20))}`
+        ).join(' / ');
+      } else if (ch.errorMessage) {
+        detail = esc(ch.errorMessage.slice(0, 80));
+      }
+      return `<div class="timeline-item ${cls}">
+        <div class="tl-dot ${dotCls}"></div>
+        <span class="tl-time">${formatDateShort(ch.checkedAt)}</span>
+        <span class="tl-result">${label}</span>
+        <span class="tl-detail">${detail}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function formatDateShort(iso) {
+    try {
+      const d = new Date(iso);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${mm}/${dd} ${hh}:${min}`;
+    } catch { return iso ?? '—'; }
+  }
+
+  // ===== スレッドドロップダウン描画 =====
+  function renderThreadSelect() {
+    const sel = document.getElementById('thread-select');
+    if (!sel) return;
+    const prevVal = activeThreadId || sel.value || '';
+    const counts = {};
+    allCases.forEach(c => { if (c.threadId) counts[c.threadId] = (counts[c.threadId] ?? 0) + 1; });
+    const unthreadedCount = allCases.filter(c => !c.threadId).length;
+
+    sel.innerHTML = `<option value="">📂 未分類のみ（${unthreadedCount}件）</option>`;
+    for (const t of allThreads) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `🧵 ${t.name}（${counts[t.id] ?? 0}件）`;
+      if (t.id === prevVal) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    if (!allThreads.some(t => t.id === prevVal)) activeThreadId = '';
+    sel.value = activeThreadId;
+
+    // スレッドビューヘッダー
+    const hdr = document.getElementById('thread-view-header');
+    if (activeThreadId) {
+      const t = allThreads.find(x => x.id === activeThreadId);
+      hdr.style.display = '';
+      hdr.innerHTML = `🧵 <strong>${esc(t?.name ?? activeThreadId)}</strong> のスレッド ／ ツイート投稿日時順で表示`;
+    } else {
+      hdr.style.display = 'none';
+    }
+  }
+
+  function onThreadChange() {
+    activeThreadId = document.getElementById('thread-select').value;
+    renderThreadSelect();
+    filterTable();
+  }
+
+  // ===== スレッドバッジ（未分類ビュー用）=====
+  function threadBadgeHtml(c) {
+    const t = allThreads.find(x => x.id === c.threadId);
+    return `<div><span class="thread-badge-inline" title="スレッド: ${esc(t?.name ?? c.threadId)}">🧵 ${esc(t?.name ?? c.threadId ?? '')}</span></div>`;
+  }
+
+  // ===== スレッド割り当てモーダル =====
+  function showThreadModal(caseId) {
+    pendingThreadCaseId = caseId;
+    const c = allCases.find(x => x.caseId === caseId);
+    document.getElementById('thread-modal-title').textContent =
+      c?.threadId ? 'スレッドを変更・解除' : 'スレッドに追加';
+    document.getElementById('thread-case-info').innerHTML = caseInfoHtml(c, caseId);
+
+    // ドロップダウン再構築
+    const sel = document.getElementById('thread-assign-select');
+    sel.innerHTML = `<option value="">📂 未分類（スレッドなし）</option>`;
+    for (const t of allThreads) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `🧵 ${t.name}`;
+      if (c?.threadId === t.id) opt.selected = true;
+      sel.appendChild(opt);
+    }
+
+    document.getElementById('new-thread-inline-input').value = '';
+    openModal('thread-modal');
+  }
+
+  async function saveThreadAssignment() {
+    if (!pendingThreadCaseId) return;
+    const caseId   = pendingThreadCaseId;
+    const threadId = document.getElementById('thread-assign-select').value || null;
+    await doAssignThread(caseId, threadId);
+    closeModal('thread-modal');
+  }
+
+  async function createAndAssignThread() {
+    if (!pendingThreadCaseId) return;
+    const name = document.getElementById('new-thread-inline-input').value.trim();
+    if (!name) { showToast('スレッド名を入力してください', ''); return; }
+
+    try {
+      const res = await fetch('/api/threads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      allThreads.push(data.thread);
+      await doAssignThread(pendingThreadCaseId, data.thread.id);
+      closeModal('thread-modal');
+      // 新スレッドに自動的に切り替え
+      activeThreadId = data.thread.id;
+      renderThreadSelect();
+      filterTable();
+    } catch (e) {
+      showToast(`スレッド作成失敗: ${e.message}`, 'error');
+    }
+  }
+
+  async function doAssignThread(caseId, threadId) {
+    try {
+      const res = await fetch(`/api/cases/${enc(caseId)}/thread`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ threadId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      // ローカル状態を更新
+      const c = allCases.find(x => x.caseId === caseId);
+      if (c) c.threadId = threadId;
+
+      const thread = allThreads.find(t => t.id === threadId);
+      showToast(
+        threadId ? `🧵 「${thread?.name ?? threadId}」に追加しました` : '📂 スレッドから外しました',
+        'success',
+      );
+      renderThreadSelect();
+      filterTable();
+    } catch (e) {
+      showToast(`スレッド割り当て失敗: ${e.message}`, 'error');
+    }
+  }
+
+  // ===== 新規スレッド作成モーダル =====
+  function showNewThreadModal() {
+    document.getElementById('new-thread-modal-name').value = '';
+    openModal('new-thread-modal');
+    setTimeout(() => document.getElementById('new-thread-modal-name').focus(), 250);
+  }
+
+  async function confirmNewThread() {
+    const name = document.getElementById('new-thread-modal-name').value.trim();
+    if (!name) { showToast('スレッド名を入力してください', ''); return; }
+
+    try {
+      const res = await fetch('/api/threads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      allThreads.push(data.thread);
+      closeModal('new-thread-modal');
+      showToast(`✅ スレッド「${name}」を作成しました`, 'success');
+      renderThreadSelect();
+    } catch (e) {
+      showToast(`スレッド作成失敗: ${e.message}`, 'error');
+    }
+  }
+
+  // ===== スレッド管理モーダル =====
+  let editingThreadId = null;
+
+  function showThreadManageModal() {
+    editingThreadId = null;
+    renderThreadManageList();
+    openModal('thread-manage-modal');
+  }
+
+  function renderThreadManageList() {
+    const list = document.getElementById('thread-manage-list');
+    if (!list) return;
+    if (allThreads.length === 0) {
+      list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-sub);font-size:13px">スレッドがありません。「＋ スレッド」で作成してください。</div>';
+      return;
+    }
+    const counts = {};
+    allCases.forEach(c => { if (c.threadId) counts[c.threadId] = (counts[c.threadId] ?? 0) + 1; });
+
+    list.innerHTML = allThreads.map(t => {
+      const count = counts[t.id] ?? 0;
+      if (t.id === editingThreadId) {
+        return `
+          <div class="thread-manage-row">
+            <input class="thread-inline-input" id="tminput-${esc(t.id)}"
+                   type="text" value="${esc(t.name)}" maxlength="100"
+                   onkeydown="if(event.key==='Enter'&&!event.isComposing)commitInlineRename('${esc(t.id)}');if(event.key==='Escape'){editingThreadId=null;renderThreadManageList()}">
+            <div class="thread-manage-count">${count}件</div>
+            <button class="btn btn-primary btn-sm" onclick="commitInlineRename('${esc(t.id)}')">✓</button>
+            <button class="btn btn-secondary btn-sm" onclick="editingThreadId=null;renderThreadManageList()">✗</button>
+          </div>`;
+      }
+      return `
+        <div class="thread-manage-row">
+          <div class="thread-manage-name">🧵 ${esc(t.name)}</div>
+          <div class="thread-manage-count">${count}件</div>
+          <button class="btn btn-secondary btn-sm" onclick="startInlineRename('${esc(t.id)}')" title="名前を変更">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteThreadFromManage('${esc(t.id)}')"
+                  ${count > 0 ? 'disabled title="案件が含まれているため削除できません"' : 'title="スレッドを削除"'}>🗑</button>
+        </div>`;
+    }).join('');
+
+    if (editingThreadId) {
+      setTimeout(() => {
+        const inp = document.getElementById(`tminput-${editingThreadId}`);
+        if (inp) { inp.focus(); inp.select(); }
+      }, 50);
+    }
+  }
+
+  function startInlineRename(threadId) {
+    editingThreadId = threadId;
+    renderThreadManageList();
+  }
+
+  async function commitInlineRename(threadId) {
+    const inp = document.getElementById(`tminput-${threadId}`);
+    if (!inp) return;
+    const name = inp.value.trim();
+    if (!name) { showToast('スレッド名を入力してください', ''); return; }
+
+    try {
+      const res = await fetch(`/api/threads/${enc(threadId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      const t = allThreads.find(x => x.id === threadId);
+      if (t) t.name = data.thread.name;
+      editingThreadId = null;
+      showToast(`✅ スレッド名を「${name}」に変更しました`, 'success');
+      renderThreadManageList();
+      renderThreadSelect();
+    } catch (e) {
+      showToast(`変更失敗: ${e.message}`, 'error');
+    }
+  }
+
+  async function deleteThreadFromManage(threadId) {
+    const t = allThreads.find(x => x.id === threadId);
+    if (!t) return;
+    const count = allCases.filter(c => c.threadId === threadId).length;
+    if (count > 0) return;  // ボタンが disabled のはずだが念のため
+
+    if (!confirm(`スレッド「${t.name}」を削除しますか？`)) return;
+
+    try {
+      const res = await fetch(`/api/threads/${enc(threadId)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      allThreads = allThreads.filter(x => x.id !== threadId);
+      if (activeThreadId === threadId) activeThreadId = '';
+      showToast(`✅ スレッド「${t.name}」を削除しました`, 'success');
+      renderThreadManageList();
+      renderThreadSelect();
+      filterTable();
+    } catch (e) {
+      showToast(`削除失敗: ${e.message}`, 'error');
+    }
+  }
+
+  // ===== 設定モーダル =====
+  async function showSettingsModal() {
+    document.getElementById('settings-dir-input').value = '';
+    document.getElementById('settings-current-dir').textContent = '読み込み中…';
+    openModal('settings-modal');
+    try {
+      const res = await fetch('/api/config');
+      const data = await res.json();
+      document.getElementById('settings-current-dir').textContent = data.casesBaseDir ?? '—';
+      document.getElementById('settings-dir-input').value = data.casesBaseDir ?? '';
+    } catch (e) {
+      document.getElementById('settings-current-dir').textContent = '取得失敗: ' + e.message;
+    }
+  }
+
+  async function pickDir() {
+    const btn = document.getElementById('settings-pick-btn');
+    btn.disabled = true;
+    btn.textContent = '選択中…';
+    try {
+      const res = await fetch('/api/config/pick-dir', { method: 'POST' });
+      const data = await res.json();
+      if (data.cancelled) {
+        // ユーザーがキャンセル — 何もしない
+      } else if (data.success && data.path) {
+        document.getElementById('settings-dir-input').value = data.path;
+      } else if (data.error) {
+        showToast(data.error, 'error');
+      }
+    } catch (e) {
+      showToast('フォルダ選択エラー: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '📂 選択…';
+    }
+  }
+
+  async function saveSettings() {
+    const newDir = document.getElementById('settings-dir-input').value.trim();
+    if (!newDir) { showToast('フォルダパスを入力してください', ''); return; }
+
+    const btn = document.getElementById('settings-save-btn');
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+
+    try {
+      const res = await fetch('/api/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ casesBaseDir: newDir }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      closeModal('settings-modal');
+      showToast(`✅ エビデンスフォルダを変更しました\n${data.casesBaseDir}`, 'success');
+      // 新しいフォルダの案件を読み込み
+      await loadCases();
+    } catch (e) {
+      showToast('保存失敗: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '保存';
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg, type = '') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = ''; }, 4000);
+  }
+</script>
+</body>
+</html>

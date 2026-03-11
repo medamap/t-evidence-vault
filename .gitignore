@@ -1,0 +1,27 @@
+# 依存関係
+node_modules/
+
+# ビルド成果物
+dist/
+
+# エビデンスフォルダ（実際の保全データは含めない）
+cases/
+
+# 設定（個人のエビデンスフォルダパスが入るため）
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# エディタ
+.vscode/
+.idea/
+*.swp
+
+# Playwright
+playwright-report/
+test-results/
+
+# ログ
+*.log
